@@ -1,94 +1,117 @@
 #include <iostream>
-#include <fstream>
-#include <iomanip>
-#include <string>
-#include <vector>
 
-const int NUM_QUESTIONS = 20;
+const int N = 3;
 
 //
-// Function: loadAnswers
-// Preconditions: file exists; arr has capacity >= size
-// Postconditions: arr filled with uppercase letters; returns true if file loaded successfully
+// Function: initBoard
+// Preconditions: board is a 3x3 char array
+// Postconditions: all cells set to ' '
 //
-bool loadAnswers(const std::string& filename, char arr[], int size) {
-    std::ifstream in(filename);
-    if (!in) return false;
-    char c;
-    int i = 0;
-    while (in >> c && i < size) {
-        arr[i++] = std::toupper(static_cast<unsigned char>(c));
-    }
-    return i == size;
+void initBoard(char board[N][N]) {
+    for (int r = 0; r < N; ++r)
+        for (int c = 0; c < N; ++c)
+            board[r][c] = ' ';
 }
 
 //
-// Function: compareAnswers
-// Preconditions: arrays have length size
-// Postconditions: missed[i] = true if student[i] != correct[i]
+// Function: displayBoard
+// Preconditions: board initialized
+// Postconditions: prints formatted board
 //
-void compareAnswers(const char correct[], const char student[], bool missed[], int size) {
-    for (int i = 0; i < size; ++i) {
-        missed[i] = (student[i] != correct[i]);
-    }
-}
-
-//
-// Function: calculateScore
-// Preconditions: missed array set by compareAnswers
-// Postconditions: returns percentage (0–100)
-//
-double calculateScore(const bool missed[], int size) {
-    int wrong = 0;
-    for (int i = 0; i < size; ++i) if (missed[i]) ++wrong;
-    int right = size - wrong;
-    return (static_cast<double>(right) / size) * 100.0;
-}
-
-//
-// Function: printReport
-// Preconditions: arrays populated; missed computed
-// Postconditions: formatted report printed to console
-//
-void printReport(const char correct[], const char student[], const bool missed[], int size, double score) {
-    std::cout << std::fixed << std::setprecision(1);
-    std::cout << "Exam Results\n";
-    std::cout << "------------\n";
-    std::cout << "Score: " << score << "%  (" << (score >= 70.0 ? "PASS" : "FAIL") << ")\n\n";
-
-    std::cout << "Missed Questions:\n";
-    bool anyMissed = false;
-    for (int i = 0; i < size; ++i) {
-        if (missed[i]) {
-            anyMissed = true;
-            std::cout << " - Q" << (i + 1)
-                << " | Correct: " << correct[i]
-                << " | Your answer: " << student[i] << "\n";
+void displayBoard(const char board[N][N]) {
+    std::cout << "\n";
+    for (int r = 0; r < N; ++r) {
+        for (int c = 0; c < N; ++c) {
+            std::cout << " " << (board[r][c] == ' ' ? '_' : board[r][c]) << " ";
+            if (c < N - 1) std::cout << "|";
         }
+        std::cout << "\n";
     }
-    if (!anyMissed) std::cout << "None. Great job!\n";
+    std::cout << "\n";
 }
+
+//
+// Function: isValidMove
+// Preconditions: 0 <= r,c < 3
+// Postconditions: returns true if empty space
+//
+bool isValidMove(const char board[N][N], int r, int c) {
+    if (r < 0 || r >= N || c < 0 || c >= N) return false;
+    return board[r][c] == ' ';
+}
+
+//
+// Function: placeMark
+// Preconditions: isValidMove(board, r, c) == true
+// Postconditions: board[r][c] = mark
+//
+void placeMark(char board[N][N], int r, int c, char mark) {
+    board[r][c] = mark;
+}
+
+//
+// Function: checkWin
+// Preconditions: board has marks
+// Postconditions: returns true if 'mark' has 3 in a row
+//
+bool checkWin(const char board[N][N], char mark) {
+    // Rows
+    for (int r = 0; r < N; ++r)
+        if (board[r][0] == mark && board[r][1] == mark && board[r][2] == mark) return true;
+    // Cols
+    for (int c = 0; c < N; ++c)
+        if (board[0][c] == mark && board[1][c] == mark && board[2][c] == mark) return true;
+    // Diagonals
+    if (board[0][0] == mark && board[1][1] == mark && board[2][2] == mark) return true;
+    if (board[0][2] == mark && board[1][1] == mark && board[2][0] == mark) return true;
+    return false;
+}
+
+//
+// Function: checkTie
+// Preconditions: no winner yet
+// Postconditions: returns true if board full
+//
+bool checkTie(const char board[N][N]) {
+    for (int r = 0; r < N; ++r)
+        for (int c = 0; c < N; ++c)
+            if (board[r][c] == ' ') return false;
+    return true;
+}
+
+char switchPlayer(char mark) { return mark == 'X' ? 'O' : 'X'; }
 
 int main() {
-    char correct[NUM_QUESTIONS];
-    char student[NUM_QUESTIONS];
-    bool missed[NUM_QUESTIONS];
+    char board[N][N];
+    initBoard(board);
+    char current = 'X';
 
-    // Update file names if needed
-    const std::string correctFile = "CorrectAnswers.txt";
-    const std::string studentFile = "StudentAnswers.txt";
+    std::cout << "Tic-Tac-Toe: Enter row and column (0-2).\n";
+    while (true) {
+        displayBoard(board);
+        std::cout << "Player " << current << ", enter row and column: ";
+        int r, c;
+        if (!(std::cin >> r >> c)) {
+            std::cout << "Invalid input. Exiting.\n";
+            break;
+        }
+        if (!isValidMove(board, r, c)) {
+            std::cout << "Illegal move. Try again.\n";
+            continue;
+        }
+        placeMark(board, r, c, current);
 
-    if (!loadAnswers(correctFile, correct, NUM_QUESTIONS)) {
-        std::cerr << "Error: Unable to load " << correctFile << "\n";
-        return 1;
+        if (checkWin(board, current)) {
+            displayBoard(board);
+            std::cout << "Player " << current << " wins!\n";
+            break;
+        }
+        if (checkTie(board)) {
+            displayBoard(board);
+            std::cout << "It's a tie.\n";
+            break;
+        }
+        current = switchPlayer(current);
     }
-    if (!loadAnswers(studentFile, student, NUM_QUESTIONS)) {
-        std::cerr << "Error: Unable to load " << studentFile << "\n";
-        return 1;
-    }
-
-    compareAnswers(correct, student, missed, NUM_QUESTIONS);
-    double score = calculateScore(missed, NUM_QUESTIONS);
-    printReport(correct, student, missed, NUM_QUESTIONS, score);
     return 0;
 }
