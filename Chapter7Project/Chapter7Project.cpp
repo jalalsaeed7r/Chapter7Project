@@ -1,94 +1,98 @@
 #include <iostream>
 #include <fstream>
-#include <iomanip>
 #include <string>
 #include <vector>
-
-const int NUM_QUESTIONS = 20;
+#include <algorithm>
 
 //
-// Function: loadAnswers
-// Preconditions: file exists; arr has capacity >= size
-// Postconditions: arr filled with uppercase letters; returns true if file loaded successfully
+// Function: getTeams
+// Preconditions: filename exists
+// Postconditions: returns vector of team names; throws/returns empty on failure
 //
-bool loadAnswers(const std::string& filename, char arr[], int size) {
+std::vector<std::string> getTeams(const std::string& filename) {
     std::ifstream in(filename);
-    if (!in) return false;
-    char c;
-    int i = 0;
-    while (in >> c && i < size) {
-        arr[i++] = std::toupper(static_cast<unsigned char>(c));
+    std::vector<std::string> teams;
+    if (!in) return teams;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty()) teams.push_back(line);
     }
-    return i == size;
+    return teams;
 }
 
-//
-// Function: compareAnswers
-// Preconditions: arrays have length size
-// Postconditions: missed[i] = true if student[i] != correct[i]
-//
-void compareAnswers(const char correct[], const char student[], bool missed[], int size) {
-    for (int i = 0; i < size; ++i) {
-        missed[i] = (student[i] != correct[i]);
+std::vector<std::string> getWinners(const std::string& filename) {
+    std::ifstream in(filename);
+    std::vector<std::string> winners;
+    if (!in) return winners;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty()) winners.push_back(line);
     }
+    return winners;
 }
 
 //
-// Function: calculateScore
-// Preconditions: missed array set by compareAnswers
-// Postconditions: returns percentage (0–100)
+// Function: findWinnerCount
+// Preconditions: winners contains winner names
+// Postconditions: returns the number of times 'team' appears
 //
-double calculateScore(const bool missed[], int size) {
-    int wrong = 0;
-    for (int i = 0; i < size; ++i) if (missed[i]) ++wrong;
-    int right = size - wrong;
-    return (static_cast<double>(right) / size) * 100.0;
+int findWinnerCount(const std::vector<std::string>& winners, const std::string& team) {
+    return static_cast<int>(std::count(winners.begin(), winners.end(), team));
 }
 
 //
-// Function: printReport
-// Preconditions: arrays populated; missed computed
-// Postconditions: formatted report printed to console
+// Function: toLower
+// Helper for case-insensitive comparison
 //
-void printReport(const char correct[], const char student[], const bool missed[], int size, double score) {
-    std::cout << std::fixed << std::setprecision(1);
-    std::cout << "Exam Results\n";
-    std::cout << "------------\n";
-    std::cout << "Score: " << score << "%  (" << (score >= 70.0 ? "PASS" : "FAIL") << ")\n\n";
+std::string toLower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
+}
 
-    std::cout << "Missed Questions:\n";
-    bool anyMissed = false;
-    for (int i = 0; i < size; ++i) {
-        if (missed[i]) {
-            anyMissed = true;
-            std::cout << " - Q" << (i + 1)
-                << " | Correct: " << correct[i]
-                << " | Your answer: " << student[i] << "\n";
+//
+// Function: normalizeTeam
+// Match user input to canonical team name using case-insensitive search
+//
+bool normalizeTeam(const std::vector<std::string>& teams, const std::string& input, std::string& matched) {
+    std::string needle = toLower(input);
+    for (const auto& t : teams) {
+        if (toLower(t) == needle) { matched = t; return true; }
+    }
+    return false;
+}
+
+void promptTeamLoop(const std::vector<std::string>& teams, const std::vector<std::string>& winners) {
+    std::cout << "Enter a team name to see total World Series wins.\n";
+    std::cout << "(Type DONE to exit)\n";
+    while (true) {
+        std::cout << "> ";
+        std::string input;
+        std::getline(std::cin, input);
+        if (toLower(input) == "done") break;
+        if (input.empty()) { std::cout << "Please enter a team name.\n"; continue; }
+
+        std::string canonical;
+        if (!normalizeTeam(teams, input, canonical)) {
+            std::cout << "Team not found. Try again (check spelling from Teams.txt).\n";
+            continue;
         }
+        int wins = findWinnerCount(winners, canonical);
+        std::cout << canonical << " have won " << wins << " World Series.\n";
     }
-    if (!anyMissed) std::cout << "None. Great job!\n";
 }
 
 int main() {
-    char correct[NUM_QUESTIONS];
-    char student[NUM_QUESTIONS];
-    bool missed[NUM_QUESTIONS];
+    const std::string teamsFile = "Teams.txt";
+    const std::string winnersFile = "WorldSeriesWinners.txt";
 
-    // Update file names if needed
-    const std::string correctFile = "CorrectAnswers.txt";
-    const std::string studentFile = "StudentAnswers.txt";
+    auto teams = getTeams(teamsFile);
+    auto winners = getWinners(winnersFile);
 
-    if (!loadAnswers(correctFile, correct, NUM_QUESTIONS)) {
-        std::cerr << "Error: Unable to load " << correctFile << "\n";
-        return 1;
-    }
-    if (!loadAnswers(studentFile, student, NUM_QUESTIONS)) {
-        std::cerr << "Error: Unable to load " << studentFile << "\n";
+    if (teams.empty() || winners.empty()) {
+        std::cerr << "Error: Ensure Teams.txt and WorldSeriesWinners.txt are in the working directory.\n";
         return 1;
     }
 
-    compareAnswers(correct, student, missed, NUM_QUESTIONS);
-    double score = calculateScore(missed, NUM_QUESTIONS);
-    printReport(correct, student, missed, NUM_QUESTIONS, score);
+    promptTeamLoop(teams, winners);
     return 0;
 }
