@@ -20,7 +20,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <Text Include="..\..\..\..\Downloads\StudentAnswers.txt" />
     <Text Include="CorrectAnswers.txt" />
+    <Text Include="StudentAnswer.txt" />
   </ItemGroup>
 </Project>
